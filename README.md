@@ -15,7 +15,6 @@ A lightweight website route scanner built with **Node.js**. It crawls websites, 
 - **Request cancellation** — supports AbortController signals.
 - **Rate limiting** — limits API requests to 5 per minute per IP.
 - **Concurrency control** — allows a maximum of 3 simultaneous scans.
-- **Scan time limit** — limits individual scans to 30 seconds.
 
 ## Requirements
 
@@ -71,7 +70,6 @@ Example response:
   "service": "website-route-scanner",
   "activeScans": 0,
   "maxConcurrentScans": 3,
-  "maxScanTime": "30s"
 }
 ```
 
@@ -149,7 +147,6 @@ curl http://127.0.0.1:3000/health
 |---|---|
 | `200` | Scan completed successfully |
 | `400` | Invalid URL or scan request failed |
-| `408` | Scan exceeded its time limit |
 | `429` | API rate limit exceeded |
 | `503` | Maximum concurrent scans reached |
 
@@ -175,7 +172,6 @@ The scanner implements several protections designed to reduce the risk of Server
 
 - Maximum response size: 1 MB by default.
 - Maximum HTTP request timeout: 10 seconds by default.
-- Maximum scan duration: 30 seconds.
 - Maximum simultaneous scans: 3.
 - API rate limit: 5 requests per minute per IP.
 

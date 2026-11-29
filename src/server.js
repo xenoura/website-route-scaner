@@ -28,16 +28,12 @@ const scanLimiter = rateLimit({
 const MAX_CONCURRENT_SCANS = 3;
 let activeScans = 0;
 
-// Maximum scan duration: 30 seconds.
-const MAX_SCAN_TIME = 30 * 1000;
-
 app.get('/health', (req, res) => {
     res.json({
         status: 'ok',
         service: 'website-route-scanner',
         activeScans,
         maxConcurrentScans: MAX_CONCURRENT_SCANS,
-        maxScanTime: `${MAX_SCAN_TIME / 1000}s`,
     });
 });
 
@@ -58,34 +54,20 @@ app.post('/api/scan', scanLimiter, async (req, res) => {
 
     activeScans++;
 
-    const controller = new AbortController();
-
-    const timeout = setTimeout(() => {
-        controller.abort(new Error('SCAN_TIMEOUT'));
-    }, MAX_SCAN_TIME);
-
     try {
         const result = await scan(url, {
             maxPages,
             maxDepth,
-            signal: controller.signal,
         });
 
         return res.json(result);
 
     } catch (error) {
-        if (controller.signal.aborted) {
-            return res.status(408).json({
-                error: 'Scan exceeded the 30-second time limit.',
-            });
-        }
-
         return res.status(400).json({
             error: error.message,
         });
 
     } finally {
-        clearTimeout(timeout);
         activeScans--;
     }
 });
