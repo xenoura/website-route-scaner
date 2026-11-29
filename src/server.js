@@ -1,4 +1,5 @@
 
+const path = require('node:path');
 const express = require('express');
 const { rateLimit } = require('express-rate-limit');
 const { scan } = require('./index');
@@ -10,6 +11,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 
 app.disable('x-powered-by');
 app.use(express.json({ limit: '10kb' }));
+app.use(express.static(path.join(__dirname, '..', 'public')));
 
 // Rate limiting: 5 requests per minute per IP.
 const scanLimiter = rateLimit({
