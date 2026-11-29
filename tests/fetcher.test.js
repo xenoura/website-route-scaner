@@ -62,7 +62,7 @@ test('Aborts a real HTTP request when its signal is aborted', {
 });
 
 
-test('Rejects redirects instead of following them', async (t) => {
+test('Returns redirect responses without following them', async (t) => {
     let requestCount = 0;
 
     const server = http.createServer((req, res) => {
@@ -87,15 +87,14 @@ test('Rejects redirects instead of following them', async (t) => {
 
     const port = server.address().port;
 
-    await assert.rejects(
-        requestPage({
-            url: new URL(`http://127.0.0.1:${port}/`),
-            address: '127.0.0.1',
-            family: 4,
-        }),
-        /Redirect requires separate validation/
-    );
+    const response = await requestPage({
+        url: new URL(`http://127.0.0.1:${port}/`),
+        address: '127.0.0.1',
+        family: 4,
+    });
 
+    assert.equal(response.statusCode, 302);
+    assert.equal(response.headers.location, 'http://127.0.0.1:9999/private');
     assert.equal(requestCount, 1);
 });
 

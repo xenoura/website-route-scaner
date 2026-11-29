@@ -45,9 +45,20 @@ async function requestPage(target, options = {}) {
             const statusCode = response.statusCode || 0;
             const headers = response.headers;
 
+            // Redirects are returned to the caller, which validates the
+            // target through resolveTarget before requesting it.
             if (statusCode >= 300 && statusCode < 400) {
-                response.destroy();
-                fail(new Error('Redirect requires separate validation'));
+                response.resume();
+
+                if (!settled) {
+                    settled = true;
+                    resolve({
+                        statusCode,
+                        headers,
+                        body: Buffer.alloc(0),
+                        url: url.href,
+                    });
+                }
                 return;
             }
 

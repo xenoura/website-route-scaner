@@ -5,11 +5,14 @@ A lightweight website route scanner built with **Node.js**. It crawls websites, 
 ## Features
 
 - **Website crawling** — automatically discovers links across a website.
-- **Same-origin restrictions** — only follows links belonging to the original website.
+- **Same-site restrictions** — only follows links on the original website (`example.com` and `www.example.com` count as the same site).
+- **Redirect following** — follows redirects to pages on the same site, validating each destination.
+- **Sitemap discovery** — reads `/sitemap.xml` to find pages that are not linked from the site.
+- **Scan log and search** — the web interface lists every visited page with its status and filters by words.
 - **URL parsing** — extracts, normalizes and deduplicates URLs.
 - **SSRF protection** — blocks local, private and restricted IP addresses.
 - **DNS pinning** — connects using the IP address validated before the request.
-- **Redirect protection** — rejects redirects instead of following unvalidated destinations.
+- **Redirect protection** — every redirect destination is validated before it is requested.
 - **Request timeouts** — limits how long HTTP requests can run.
 - **Response size limits** — prevents excessively large responses.
 - **Request cancellation** — supports AbortController signals.
@@ -129,9 +132,16 @@ curl -X POST http://127.0.0.1:3000/api/scan \
     "https://example.com/",
     "https://example.com/about",
     "https://example.com/contact"
+  ],
+  "pages": [
+    { "url": "https://example.com/", "status": 200, "type": "text/html" },
+    { "url": "https://example.com/old", "status": 301, "type": "redirect", "location": "https://example.com/about" },
+    { "url": "https://example.com/missing", "status": 404, "type": "text/html" }
   ]
 }
 ```
+
+`routes` lists only pages that returned a `2xx` status with HTML. `pages` is the full log of every visited page, including redirects and errors.
 
 ### GET /health
 
@@ -166,7 +176,7 @@ The scanner implements several protections designed to reduce the risk of Server
 - URLs containing embedded credentials are rejected.
 - DNS results are checked before connecting.
 - HTTP connections use the previously validated IP address.
-- Redirects are rejected and are not followed automatically.
+- Redirects are followed only when the destination passes the same validation and stays on the same site.
 
 ### Request restrictions
 
@@ -224,7 +234,9 @@ The tests cover:
 - Crawling depth and page limits.
 - Duplicate URL prevention.
 - Request cancellation.
-- Redirect rejection.
+- Redirect following and same-site checks.
+- Sitemap parsing.
+- Error pages are excluded from routes.
 - DNS pinning.
 
 ## Configuration

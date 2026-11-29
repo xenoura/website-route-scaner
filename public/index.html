@@ -6,23 +6,36 @@
 <title>Website Route Scanner</title>
 <style>
   body { font-family: system-ui, sans-serif; background: #f4f6f8; margin: 0; padding: 40px 16px; color: #1d2733; }
-  main { max-width: 760px; margin: 0 auto; background: #fff; padding: 28px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+  main { max-width: 900px; margin: 0 auto; background: #fff; padding: 28px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
   h1 { margin-top: 0; font-size: 1.5rem; }
+  h2 { font-size: 1.1rem; margin: 28px 0 10px; }
   form { display: grid; gap: 12px; }
   label { font-size: .9rem; font-weight: 600; }
-  input { padding: 10px; border: 1px solid #c5ccd4; border-radius: 6px; font-size: 1rem; width: 100%; box-sizing: border-box; }
+  input, select { padding: 10px; border: 1px solid #c5ccd4; border-radius: 6px; font-size: 1rem; width: 100%; box-sizing: border-box; background: #fff; }
   .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   button { padding: 11px; border: 0; border-radius: 6px; background: #2563eb; color: #fff; font-size: 1rem; cursor: pointer; }
   button:disabled { background: #93b4f5; cursor: wait; }
-  #status { margin-top: 16px; font-size: .95rem; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .chip { padding: 4px 10px; border-radius: 999px; background: #e8eef9; color: #1e40af; border: 0; font-size: .85rem; cursor: pointer; }
+  .filters { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; }
+  .meta { color: #55606d; font-size: .9rem; margin: 6px 0; }
   .error { color: #b91c1c; }
-  ul { padding-left: 20px; word-break: break-all; }
-  .meta { color: #55606d; font-size: .9rem; margin-bottom: 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid #e5e9ee; vertical-align: top; }
+  th { color: #55606d; font-weight: 600; }
+  td.url { word-break: break-all; }
+  .badge { display: inline-block; min-width: 42px; text-align: center; padding: 2px 6px; border-radius: 4px; font-weight: 600; font-size: .8rem; }
+  .s2 { background: #dcfce7; color: #166534; }
+  .s3 { background: #dbeafe; color: #1e40af; }
+  .s4, .s5 { background: #fee2e2; color: #991b1b; }
+  .sx { background: #e5e7eb; color: #374151; }
+  .empty { color: #55606d; padding: 16px 0; }
 </style>
 </head>
 <body>
 <main>
   <h1>Website Route Scanner</h1>
+
   <form id="scan-form">
     <div>
       <label for="url">URL do site</label>
@@ -40,18 +53,160 @@
     </div>
     <button id="submit" type="submit">Analisar</button>
   </form>
+
   <div id="status"></div>
+
+  <section id="results" hidden>
+    <h2>Log</h2>
+    <div class="filters">
+      <div>
+        <label for="search">Pesquisar (palavras, ex.: admin login)</label>
+        <input id="search" type="search" list="common-routes" placeholder="admin, login, blog…" autocomplete="off">
+        <datalist id="common-routes"></datalist>
+        <div id="chips" class="chips"></div>
+      </div>
+      <div>
+        <label for="filter">Mostrar</label>
+        <select id="filter">
+          <option value="all">Todas as páginas</option>
+          <option value="routes">Só rotas HTML (200)</option>
+          <option value="errors">Só erros (4xx/5xx)</option>
+          <option value="redirects">Só redirecionamentos</option>
+        </select>
+      </div>
+    </div>
+    <div id="count" class="meta"></div>
+    <table>
+      <thead>
+        <tr><th>Estado</th><th>URL</th><th>Tipo</th></tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </section>
 </main>
+
 <script>
+  // Common routes offered as quick searches.
+  const COMMON_ROUTES = [
+    '/admin', '/login', '/logout', '/signup', '/register', '/account', '/profile',
+    '/dashboard', '/settings', '/user', '/users', '/api', '/search', '/contact',
+    '/about', '/blog', '/news', '/products', '/shop', '/cart', '/checkout',
+    '/faq', '/help', '/terms', '/privacy', '/wp-admin', '/wp-login.php',
+    '/sitemap.xml', '/robots.txt',
+  ];
+
   const form = document.getElementById('scan-form');
   const submit = document.getElementById('submit');
   const status = document.getElementById('status');
+  const results = document.getElementById('results');
+  const search = document.getElementById('search');
+  const filter = document.getElementById('filter');
+  const rows = document.getElementById('rows');
+  const count = document.getElementById('count');
+
+  let pages = [];
+
+  // Fill the datalist and the quick-search chips.
+  const datalist = document.getElementById('common-routes');
+  const chips = document.getElementById('chips');
+
+  for (const route of COMMON_ROUTES) {
+    const option = document.createElement('option');
+    option.value = route;
+    datalist.appendChild(option);
+
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'chip';
+    chip.textContent = route;
+    chip.addEventListener('click', () => {
+      search.value = route;
+      render();
+    });
+    chips.appendChild(chip);
+  }
+
+  function statusClass(status) {
+    if (status === null || status === undefined) return 'sx';
+    if (status >= 200 && status < 300) return 's2';
+    if (status >= 300 && status < 400) return 's3';
+    if (status >= 400) return status >= 500 ? 's5' : 's4';
+    return 'sx';
+  }
+
+  function matchesWords(url, query) {
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+    const lower = url.toLowerCase();
+    return words.every(word => lower.includes(word));
+  }
+
+  function matchesFilter(page, mode) {
+    if (mode === 'routes') return page.status === 200 && page.type.includes('text/html');
+    if (mode === 'errors') return page.status !== null && page.status >= 400;
+    if (mode === 'redirects') return page.type === 'redirect';
+    return true;
+  }
+
+  function render() {
+    const query = search.value.trim();
+    const mode = filter.value;
+    const visible = pages.filter(page => matchesFilter(page, mode) && matchesWords(page.url, query));
+
+    rows.replaceChildren();
+
+    if (visible.length === 0) {
+      const row = document.createElement('tr');
+      const cell = document.createElement('td');
+      cell.colSpan = 3;
+      cell.className = 'empty';
+      cell.textContent = 'Nenhuma página corresponde à pesquisa.';
+      row.appendChild(cell);
+      rows.appendChild(row);
+    }
+
+    for (const page of visible) {
+      const row = document.createElement('tr');
+
+      const stateCell = document.createElement('td');
+      const badge = document.createElement('span');
+      badge.className = `badge ${statusClass(page.status)}`;
+      badge.textContent = page.status ?? 'erro';
+      stateCell.appendChild(badge);
+
+      const urlCell = document.createElement('td');
+      urlCell.className = 'url';
+      const link = document.createElement('a');
+      link.href = page.url;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      link.textContent = page.url;
+      urlCell.appendChild(link);
+
+      const typeCell = document.createElement('td');
+      if (page.type === 'redirect') {
+        typeCell.textContent = `→ ${page.location}`;
+      } else if (page.type === 'error') {
+        typeCell.textContent = page.error || 'Erro';
+      } else {
+        typeCell.textContent = page.type;
+      }
+
+      row.append(stateCell, urlCell, typeCell);
+      rows.appendChild(row);
+    }
+
+    count.textContent = `${visible.length} de ${pages.length} páginas`;
+  }
+
+  search.addEventListener('input', render);
+  filter.addEventListener('change', render);
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     submit.disabled = true;
     status.className = '';
     status.textContent = 'A analisar o site...';
+    results.hidden = true;
 
     try {
       const response = await fetch('/api/scan', {
@@ -71,10 +226,10 @@
         return;
       }
 
-      const list = data.routes.map(route => `<li><a href="${route}" target="_blank" rel="noopener">${route}</a></li>`).join('');
-      status.innerHTML = `
-        <div class="meta">${data.pagesVisited} páginas visitadas · ${data.routes.length} rotas HTML encontradas</div>
-        <ul>${list}</ul>`;
+      pages = data.pages || [];
+      status.textContent = `${data.pagesVisited} páginas visitadas · ${data.routes.length} rotas HTML encontradas`;
+      results.hidden = false;
+      render();
     } catch (error) {
       status.className = 'error';
       status.textContent = 'Não foi possível contactar o servidor.';
