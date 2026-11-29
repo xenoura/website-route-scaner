@@ -26,7 +26,7 @@ A lightweight website route scanner built with **Node.js**. It crawls websites, 
 Clone the repository:
 
 ```bash
-git clone <YOUR_REPOSITORY_URL>
+git clone <https://github.com/xenoura/website-route-scaner>
 cd website-route-scaner
 ```
 
