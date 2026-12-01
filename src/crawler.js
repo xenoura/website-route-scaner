@@ -20,8 +20,8 @@ async function crawl(startUrl, options = {}) {
     const maxDepth = options.maxDepth ?? 2;
     const signal = options.signal;
 
-    if (!Number.isInteger(maxPages) || maxPages < 1 || maxPages > 500) {
-        throw new Error('maxPages must be between 1 and 500');
+    if (!Number.isInteger(maxPages) || maxPages < 1 || maxPages > 2000) {
+        throw new Error('maxPages must be between 1 and 2000');
     }
 
     if (!Number.isInteger(maxDepth) || maxDepth < 0 || maxDepth > 10) {

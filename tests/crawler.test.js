@@ -54,6 +54,27 @@ test('Respects maxPages', async () => {
     assert.equal(result.routes.length, 2);
 });
 
+test('Allows up to 2000 pages and rejects larger limits', async () => {
+    await assert.rejects(
+        crawl(START_URL, { maxPages: 2001 }),
+        /maxPages must be between 1 and 2000/
+    );
+
+    const links = Array.from(
+        { length: 2000 },
+        (_, index) => `<a href="/page-${index}">Page ${index}</a>`
+    ).join('');
+
+    const result = await crawl(START_URL, {
+        maxPages: 2000,
+        fetchPage: async (url) => (
+            url === START_URL ? mockPage(links) : mockPage('')
+        ),
+    });
+
+    assert.equal(result.pagesVisited, 2000);
+});
+
 test('Does not visit duplicate links', async () => {
     let fetchCount = 0;
 

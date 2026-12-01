@@ -107,7 +107,7 @@ Content-Type: application/json
 **Parameter restrictions:**
 
 - `url` must be a string no longer than 2048 characters.
-- `maxPages` must be between 1 and 500.
+- `maxPages` must be between 1 and 2000.
 - `maxDepth` must be between 0 and 10.
 
 **Example using curl:**
